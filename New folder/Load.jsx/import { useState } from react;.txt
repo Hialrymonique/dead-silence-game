@@ -1,0 +1,97 @@
+import { useState } from "react";
+
+import { story } from "./gameData";
+import "./Load.css";
+
+function getSceneName(savedGame) {
+  const scene = story[savedGame.scene];
+
+  return scene.endingTitle
+    || savedGame.scene
+      .replace(/([A-Z])/g, " $1")
+      .replace(/^./, (letter) => letter.toUpperCase());
+}
+
+function formatSavedDate(savedAt) {
+  const savedDate = savedAt ? new Date(savedAt) : null;
+
+  return savedDate && !Number.isNaN(savedDate.getTime())
+    ? savedDate.toLocaleString()
+    : "Date unavailable";
+}
+
+export default function Load({ saveSlots, onLoad, onBack, backLabel = "Main menu" }) {
+  const savedCount = saveSlots.filter(Boolean).length;
+  const firstAvailableSlot = saveSlots.findIndex(
+    (savedGame) => Boolean(savedGame && story[savedGame.scene])
+  );
+  const [selectedSlot, setSelectedSlot] = useState(
+    firstAvailableSlot === -1 ? null : firstAvailableSlot
+  );
+  const selectedSave = selectedSlot === null ? null : saveSlots[selectedSlot];
+
+  return (
+    <main className="load-screen">
+      <header className="load-header">
+        <button className="load-back-button" onClick={onBack}>
+          <span aria-hidden="true">&larr;</span> {backLabel}
+        </button>
+        <div className="load-title-block">
+          <span className="load-kicker">DEAD SILENCE <span>/</span> CASE FILES</span>
+          <h1 id="load-title">Continue your investigation</h1>
+          <p className="load-description">Choose a save file to pick up where you left off.</p>
+        </div>
+      </header>
+
+      <section className="load-content" aria-labelledby="load-title">
+        <div className="load-card-heading">
+          <span>Saved progress</span>
+          <span>{savedCount} of {saveSlots.length} save files</span>
+        </div>
+
+        <div className="load-slots" role="group" aria-label="Saved game slots">
+          {saveSlots.map((savedGame, slotIndex) => {
+            const scene = savedGame && story[savedGame.scene];
+            const slotIsValid = Boolean(scene);
+
+            return (
+              <button
+                className={`load-slot${selectedSlot === slotIndex ? " selected" : ""}`}
+                key={slotIndex}
+                type="button"
+                aria-pressed={selectedSlot === slotIndex}
+                disabled={!slotIsValid}
+                onClick={() => setSelectedSlot(slotIndex)}
+              >
+                <span className="load-slot-number">Slot {slotIndex + 1}</span>
+                {scene ? (
+                  <>
+                    <img className="load-scene-image" src={scene.background} alt="" />
+                    <span className="load-slot-name">{getSceneName(savedGame)}</span>
+                    <span className="load-slot-date">Saved {formatSavedDate(savedGame.savedAt)}</span>
+                  </>
+                ) : (
+                  <span className="load-slot-empty">
+                    <strong>{savedGame ? "This save is unavailable" : "No save here yet"}</strong>
+                    {!savedGame && <small>Your progress will appear here after you save in game.</small>}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="load-actions">
+          <button
+            type="button"
+            disabled={!selectedSave || !story[selectedSave.scene]}
+            onClick={() => onLoad(selectedSlot)}
+          >
+            Load this save
+          </button>
+          <span>{selectedSave ? Continue from ${getSceneName(selectedSave)}. : "Select a save to continue."}</span>
+        </div>
+      </section>
+    </main>
+  );
+}
